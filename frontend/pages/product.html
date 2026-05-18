@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Produkt – ShopWave</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <style>
+    .reviews-section { margin-top: 48px; }
+    .review-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 18px; margin-bottom: 14px; }
+    .review-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .review-author { font-weight: 600; font-size: .9rem; }
+    .review-date   { font-size: .78rem; color: var(--text-muted); }
+    .review-comment { color: var(--text-light); font-size: .9rem; margin-top: 6px; }
+    .review-form-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 24px; margin-bottom: 24px; }
+    .qty-selector { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .qty-selector label { font-weight: 600; }
+    .qty-input { width: 64px; text-align: center; padding: 8px; border: 2px solid var(--border); border-radius: var(--radius-sm); font-size: 1rem; font-family: inherit; outline: none; }
+    .qty-input:focus { border-color: var(--accent); }
+  </style>
+</head>
+<body>
+<header class="header">
+  <a href="/" class="header-logo">🌊 ShopWave <span>| Shop</span></a>
+  <div style="flex:1"></div>
+  <nav class="header-nav">
+    <a id="nav-user" class="nav-btn" href="/pages/orders.html"><span>👤 Konto</span></a>
+    <a class="nav-btn cart-btn" href="/pages/cart.html">🛒 <span>Warenkorb</span><span class="cart-badge" id="cart-badge" style="display:none">0</span></a>
+    <a id="nav-admin" class="nav-btn nav-btn-admin" href="/pages/admin.html" style="display:none">⚙️ Admin</a>
+    <a id="nav-login" class="nav-btn accent" href="/pages/login.html">Anmelden</a>
+    <button id="nav-logout" class="nav-btn" style="display:none">🚪 Abmelden</button>
+  </nav>
+</header>
+
+<main>
+  <a href="/" style="font-size:.9rem;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;margin-bottom:20px;">← Zurück zum Shop</a>
+  <div id="product-content"><div class="loading-wrap"><div class="spinner"></div></div></div>
+  <div id="reviews-section"></div>
+</main>
+
+<script src="/js/api.js"></script>
+<script>
+const productId = new URLSearchParams(window.location.search).get('id');
+if (!productId) window.location.href = '/';
+
+let reviewStarRating = 0;
+
+async function loadProduct() {
+  try {
+    const p = await Products.get(productId);
+    document.title = `${p.title} – ShopWave`;
+
+    document.getElementById('product-content').innerHTML = `
+      <div class="product-detail">
+        <div class="product-detail-img">
+          <img src="${p.image_url || 'https://via.placeholder.com/600?text=Kein+Bild'}" alt="${p.title}">
+        </div>
+        <div class="product-detail-info">
+          <div style="font-size:.8rem;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);margin-bottom:8px;">${p.category_name || ''}</div>
+          <h1>${p.title}</h1>
+          <div class="product-rating" style="margin:12px 0;font-size:1rem;display:flex;align-items:center;gap:8px;">
+            ${renderStars(p.rating_avg)}
+            <span style="color:var(--text-muted);font-size:.9rem">${p.rating_avg > 0 ? p.rating_avg.toFixed(1) : '–'} von 5 (${p.rating_count} Bewertungen)</span>
+          </div>
+          <div class="product-detail-price">${formatPrice(p.price)}</div>
+          <div class="stock-tag ${p.stock_quantity > 0 ? 'in-stock' : 'out-stock'}">
+            ${p.stock_quantity > 0 ? `✅ Auf Lager (${p.stock_quantity} verfügbar)` : '❌ Ausverkauft'}
+          </div>
+          <p class="product-desc">${p.description || 'Keine Beschreibung vorhanden.'}</p>
+          <div class="qty-selector">
+            <label>Menge:</label>
+            <input type="number" id="qty-input" class="qty-input" value="1" min="1" max="${p.stock_quantity}">
+          </div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;">
+            <button class="btn btn-primary btn-lg" onclick="addToCart()" ${p.stock_quantity === 0 ? 'disabled' : ''} style="flex:1">
+              🛒 In den Warenkorb
+            </button>
+            <button class="btn btn-outline" id="wish-btn" onclick="toggleWish()" title="Wunschliste" style="min-width:50px;font-size:1.2rem">🤍</button>
+          </div>
+          <div style="margin-top:20px;padding:16px;background:var(--bg);border-radius:var(--radius-sm);font-size:.85rem;color:var(--text-muted);">
+            🚚 Kostenloser Versand ab 29 € · 📦 Lieferung in 2–4 Werktagen · ↩️ 30 Tage Rückgabe
+          </div>
+        </div>
+      </div>`;
+
+    await checkWishlist();
+    await loadReviews();
+  } catch (e) {
+    document.getElementById('product-content').innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><h3>Produkt nicht gefunden</h3><p>${e.message}</p><a href="/" class="btn btn-outline">Zum Shop</a></div>`;
+  }
+}
+
+async function checkWishlist() {
+  if (!isLoggedIn()) return;
+  try {
+    const items = await Wishlist.get();
+    const inList = items.some(i => i.product_id == productId);
+    const btn = document.getElementById('wish-btn');
+    if (btn) { btn.textContent = inList ? '❤️' : '🤍'; btn.dataset.wished = inList ? '1' : ''; }
+  } catch {}
+}
+
+async function addToCart() {
+  if (!isLoggedIn()) { window.location.href = `/pages/login.html?redirect=${encodeURIComponent(window.location.href)}`; return; }
+  const qty = parseInt(document.getElementById('qty-input')?.value || 1);
+  try { await Cart.add(productId, qty); showToast(`✅ ${qty}× in den Warenkorb!`); updateCartBadge(); }
+  catch (e) { showToast(e.message, 'error'); }
+}
+
+async function toggleWish() {
+  if (!isLoggedIn()) { window.location.href = `/pages/login.html?redirect=${encodeURIComponent(window.location.href)}`; return; }
+  const btn = document.getElementById('wish-btn');
+  if (btn.dataset.wished) {
+    await Wishlist.remove(productId); btn.textContent = '🤍'; btn.dataset.wished = ''; showToast('Entfernt.', 'info');
+  } else {
+    await Wishlist.add(productId); btn.textContent = '❤️'; btn.dataset.wished = '1'; showToast('❤️ Auf die Wunschliste!');
+  }
+}
+
+async function loadReviews() {
+  const reviews = await Reviews.get(productId);
+  const el = document.getElementById('reviews-section');
+
+  let formHtml = '';
+  if (isLoggedIn()) {
+    formHtml = `
+      <div class="review-form-card">
+        <h4 style="margin-bottom:14px;font-size:1rem;">✍️ Deine Bewertung</h4>
+        <div class="star-input" id="star-input">
+          ${[1,2,3,4,5].map(n => `<span data-v="${n}" onclick="setStarRating(${n})">☆</span>`).join('')}
+        </div>
+        <textarea id="review-comment" class="form-textarea" style="margin-top:12px" placeholder="Beschreibe deine Erfahrung mit dem Produkt…"></textarea>
+        <button class="btn btn-primary" style="margin-top:12px" onclick="submitReview()">Bewertung abschicken</button>
+      </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="reviews-section">
+      <div class="section-title">Bewertungen <span class="count">(${reviews.length})</span></div>
+      ${formHtml}
+      ${reviews.length === 0
+        ? '<div class="empty-state"><div class="empty-icon">💬</div><h3>Noch keine Bewertungen</h3><p>Sei der Erste!</p></div>'
+        : reviews.map(r => `
+          <div class="review-card">
+            <div class="review-header">
+              <div>
+                <span class="review-author">👤 ${r.username}</span>
+                <div style="display:flex;gap:4px;margin-top:4px;">${renderStars(r.rating)}</div>
+              </div>
+              <span class="review-date">${new Date(r.created_at).toLocaleDateString('de-DE')}</span>
+            </div>
+            ${r.comment ? `<div class="review-comment">${r.comment}</div>` : ''}
+          </div>`).join('')
+      }
+    </div>`;
+}
+
+function setStarRating(n) {
+  reviewStarRating = n;
+  document.querySelectorAll('#star-input span').forEach((s, i) => {
+    s.textContent = i < n ? '★' : '☆';
+    s.classList.toggle('active', i < n);
+  });
+}
+
+async function submitReview() {
+  if (!reviewStarRating) { showToast('Bitte wähle eine Sternebewertung.', 'error'); return; }
+  const comment = document.getElementById('review-comment').value.trim();
+  try {
+    await Reviews.add(productId, reviewStarRating, comment);
+    showToast('✅ Bewertung gespeichert!');
+    await loadReviews();
+    reviewStarRating = 0;
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+loadProduct();
+</script>
+</body>
+</html>

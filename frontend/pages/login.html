@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Anmelden – ShopWave</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="header">
+  <a href="/" class="header-logo">🌊 ShopWave</a>
+</header>
+
+<div class="auth-wrap">
+  <div class="auth-card">
+    <h2>Willkommen zurück 👋</h2>
+    <p class="auth-sub">Melde dich an um einzukaufen.</p>
+
+    <div class="form-group">
+      <label class="form-label">E-Mail</label>
+      <input type="email" id="email" class="form-input" placeholder="deine@email.de" autocomplete="email">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Passwort</label>
+      <input type="password" id="password" class="form-input" placeholder="••••••••" autocomplete="current-password">
+    </div>
+
+    <div id="login-error" class="form-error" style="margin-bottom:12px;display:none"></div>
+
+    <button class="btn btn-primary btn-full btn-lg" id="login-btn" onclick="doLogin()">🔑 Anmelden</button>
+
+    <p class="auth-switch">
+      Noch kein Konto? <a href="/pages/register.html">Jetzt registrieren →</a>
+    </p>
+
+    <div style="margin-top:24px;padding:16px;background:var(--bg);border-radius:var(--radius-sm);font-size:.85rem;color:var(--text-light);">
+      <strong>Demo-Zugänge:</strong><br>
+      👑 Admin: admin@shopwave.de / admin123<br>
+      👤 Kunde: max@example.de / kunde123
+    </div>
+  </div>
+</div>
+
+<script src="/js/api.js"></script>
+<script>
+if (isLoggedIn()) window.location.href = '/';
+
+document.getElementById('password').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+
+async function doLogin() {
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const errEl = document.getElementById('login-error');
+  const btn = document.getElementById('login-btn');
+
+  errEl.style.display = 'none';
+  if (!email || !password) { errEl.textContent = 'Bitte alle Felder ausfüllen.'; errEl.style.display = 'block'; return; }
+
+  btn.disabled = true; btn.textContent = 'Anmelden…';
+  try {
+    const data = await Auth.login(email, password);
+    setAuth(data.token, data.user);
+    const redirect = new URLSearchParams(window.location.search).get('redirect') || '/';
+    window.location.href = redirect;
+  } catch (e) {
+    errEl.textContent = e.message; errEl.style.display = 'block';
+    btn.disabled = false; btn.textContent = '🔑 Anmelden';
+  }
+}
+</script>
+</body>
+</html>

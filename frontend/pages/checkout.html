@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kasse – ShopWave</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="header">
+  <a href="/" class="header-logo">🌊 ShopWave <span>| Kasse</span></a>
+</header>
+
+<main style="max-width:900px">
+  <div class="section-title">💳 Kasse</div>
+
+  <div style="display:grid;grid-template-columns:1fr 340px;gap:28px;align-items:start" id="checkout-layout">
+    <div class="loading-wrap"><div class="spinner"></div></div>
+  </div>
+
+  <!-- Success State -->
+  <div id="success-state" style="display:none" class="card" style="text-align:center">
+    <div style="font-size:4rem;margin-bottom:16px">🎉</div>
+    <h2 style="margin-bottom:8px">Bestellung aufgegeben!</h2>
+    <p style="color:var(--text-light);margin-bottom:24px">Deine Bestellung wurde erfolgreich aufgegeben. Du bekommst eine Bestätigung.</p>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+      <a href="/pages/orders.html" class="btn btn-primary">📦 Meine Bestellungen</a>
+      <a href="/" class="btn btn-outline">Weiter shoppen</a>
+    </div>
+  </div>
+</main>
+
+<script src="/js/api.js"></script>
+<script>
+if (!isLoggedIn()) window.location.href = '/pages/login.html?redirect=/pages/checkout.html';
+
+async function loadCheckout() {
+  const layout = document.getElementById('checkout-layout');
+  try {
+    const { items, total } = await Cart.get();
+    const user = await Auth.me();
+
+    if (!items.length) { window.location.href = '/pages/cart.html'; return; }
+
+    const shipping = total < 29 ? 4.99 : 0;
+    const grandTotal = total + shipping;
+
+    layout.innerHTML = `
+      <div>
+        <div class="card" style="margin-bottom:20px">
+          <div class="section-title" style="font-size:1rem;margin-bottom:16px">📍 Lieferadresse</div>
+          <div class="form-group">
+            <label class="form-label">Vollständige Adresse</label>
+            <textarea id="shipping-address" class="form-textarea" rows="3" placeholder="Straße Nr, PLZ Stadt">${user.address || ''}</textarea>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:20px">
+          <div class="section-title" style="font-size:1rem;margin-bottom:16px">💳 Zahlungsmethode</div>
+          <div style="display:grid;gap:10px">
+            ${['💳 Kreditkarte','🏦 Banküberweisung','💵 PayPal (Demo)','🔖 Nachnahme'].map((m,i) => `
+              <label style="display:flex;align-items:center;gap:12px;padding:12px;border:2px solid var(--border);border-radius:var(--radius-sm);cursor:pointer">
+                <input type="radio" name="payment" value="${i}" ${i===0?'checked':''} style="accent-color:var(--accent)">
+                <span>${m}</span>
+              </label>`).join('')}
+          </div>
+          <div style="margin-top:12px;padding:12px;background:var(--accent-light);border-radius:var(--radius-sm);font-size:.85rem;color:var(--primary)">
+            ℹ️ Dies ist eine Demo – es wird keine echte Zahlung durchgeführt.
+          </div>
+        </div>
+      </div>
+
+      <div class="order-summary">
+        <h3>Bestellübersicht</h3>
+        ${items.map(i => `
+          <div class="summary-row" style="font-size:.87rem">
+            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px">${i.title} ×${i.quantity}</span>
+            <span>${formatPrice(i.price * i.quantity)}</span>
+          </div>`).join('')}
+        <hr style="border:none;border-top:1px solid var(--border);margin:12px 0">
+        <div class="summary-row"><span>Zwischensumme</span><span>${formatPrice(total)}</span></div>
+        <div class="summary-row"><span>Versand</span><span style="color:var(--success)">${shipping === 0 ? 'Kostenlos' : formatPrice(shipping)}</span></div>
+        <div class="summary-row total"><span>Gesamt</span><span>${formatPrice(grandTotal)}</span></div>
+        <button class="btn btn-primary btn-full btn-lg" style="margin-top:16px" id="place-order-btn" onclick="placeOrder()">
+          ✅ Jetzt kaufen
+        </button>
+        <a href="/pages/cart.html" class="btn btn-outline btn-full" style="margin-top:8px">← Zurück zum Warenkorb</a>
+      </div>`;
+  } catch (e) {
+    layout.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><h3>Fehler</h3><p>${e.message}</p></div>`;
+  }
+}
+
+async function placeOrder() {
+  const address = document.getElementById('shipping-address').value.trim();
+  if (!address) { showToast('Bitte Lieferadresse eingeben.', 'error'); return; }
+
+  const btn = document.getElementById('place-order-btn');
+  btn.disabled = true; btn.textContent = 'Wird verarbeitet…';
+
+  try {
+    await Orders.place(address);
+    document.getElementById('checkout-layout').style.display = 'none';
+    document.getElementById('success-state').style.display = 'block';
+    updateCartBadge();
+  } catch (e) {
+    showToast(e.message, 'error');
+    btn.disabled = false; btn.textContent = '✅ Jetzt kaufen';
+  }
+}
+
+loadCheckout();
+</script>
+</body>
+</html>

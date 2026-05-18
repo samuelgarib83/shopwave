@@ -1,0 +1,25 @@
+# Abhängigkeiten
+node_modules/
+
+# Umgebungsvariablen (enthält JWT_SECRET!)
+.env
+
+# SQLite-Datenbank
+*.db
+*.db-shm
+*.db-wal
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Upload-Ordner (falls später genutzt)
+backend/uploads/

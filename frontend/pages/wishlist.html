@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wunschliste – ShopWave</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="header">
+  <a href="/" class="header-logo">🌊 ShopWave <span>| Shop</span></a>
+  <div style="flex:1"></div>
+  <nav class="header-nav">
+    <a id="nav-user" class="nav-btn" href="/pages/orders.html"><span>👤 Konto</span></a>
+    <a class="nav-btn cart-btn" href="/pages/cart.html">🛒<span class="cart-badge" id="cart-badge" style="display:none">0</span></a>
+    <a id="nav-admin" class="nav-btn nav-btn-admin" href="/pages/admin.html" style="display:none">⚙️ Admin</a>
+    <a id="nav-login" class="nav-btn accent" href="/pages/login.html">Anmelden</a>
+    <button id="nav-logout" class="nav-btn" style="display:none">🚪 Abmelden</button>
+  </nav>
+</header>
+
+<main>
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px">
+    <div class="section-title" style="margin-bottom:0">❤️ Meine Wunschliste</div>
+    <a href="/" class="btn btn-outline btn-sm">← Zum Shop</a>
+  </div>
+
+  <div id="wishlist-content">
+    <div class="loading-wrap"><div class="spinner"></div></div>
+  </div>
+</main>
+
+<script src="/js/api.js"></script>
+<script>
+if (!isLoggedIn()) window.location.href = '/pages/login.html?redirect=/pages/wishlist.html';
+
+async function loadWishlist() {
+  const el = document.getElementById('wishlist-content');
+  try {
+    const items = await Wishlist.get();
+
+    if (!items.length) {
+      el.innerHTML = `<div class="empty-state"><div class="empty-icon">💝</div><h3>Wunschliste ist leer</h3><p>Speichere Produkte die dir gefallen.</p><a href="/" class="btn btn-primary">Produkte entdecken</a></div>`;
+      return;
+    }
+
+    el.innerHTML = `<div class="product-grid">${items.map(renderWishCard).join('')}</div>`;
+  } catch (e) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><h3>Fehler</h3><p>${e.message}</p></div>`;
+  }
+}
+
+function renderWishCard(item) {
+  return `
+    <div class="product-card">
+      <div class="product-img-wrap" onclick="window.location='/pages/product.html?id=${item.product_id}'" style="cursor:pointer">
+        <img src="${item.image_url || 'https://via.placeholder.com/400'}" alt="${item.title}" loading="lazy">
+        <button class="product-wish-btn wishlisted" onclick="event.stopPropagation();removeFromWish(${item.product_id},this)" title="Entfernen">❤️</button>
+      </div>
+      <div class="product-info">
+        <div class="product-title" onclick="window.location='/pages/product.html?id=${item.product_id}'" style="cursor:pointer">${item.title}</div>
+        <div class="product-rating">${renderStars(item.rating_avg)} <span>${item.rating_avg > 0 ? item.rating_avg.toFixed(1) : '–'}</span></div>
+        <div class="product-price">${formatPrice(item.price)}</div>
+        <button class="btn btn-primary btn-sm btn-full" onclick="addToCart(${item.product_id})">🛒 In den Warenkorb</button>
+      </div>
+    </div>`;
+}
+
+async function addToCart(productId) {
+  try { await Cart.add(productId); showToast('✅ In den Warenkorb!'); updateCartBadge(); }
+  catch (e) { showToast(e.message, 'error'); }
+}
+
+async function removeFromWish(productId, btn) {
+  try {
+    await Wishlist.remove(productId);
+    const card = btn.closest('.product-card');
+    card.style.opacity = '0'; card.style.transform = 'scale(.9)'; card.style.transition = 'all .25s';
+    setTimeout(() => { card.remove(); if (!document.querySelectorAll('.product-card').length) loadWishlist(); }, 250);
+    showToast('Entfernt.', 'info');
+  } catch (e) { showToast(e.message, 'error'); }
+}
+
+loadWishlist();
+</script>
+</body>
+</html>
